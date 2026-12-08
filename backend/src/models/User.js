@@ -45,6 +45,7 @@ const userSchema = new mongoose.Schema(
             },
             coordinates: {
                 type: [Number],
+                default: undefined,
                 validate: {
                     validator: function (coordinates) {
                         return (
