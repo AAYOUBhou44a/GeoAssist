@@ -1,18 +1,29 @@
-const Secteur = require('../models/Secteur');
+const secteurRepository = require('../repositories/secteur.repository');
 
 const getAllSecteurs = async (actif) => {
     const filter = {};
 
-    // Ajouter un filtre si le paramètre actif est fourni
     if (actif !== undefined) {
         filter.actif = actif;
     }
 
-    const secteurs = await Secteur.find(filter).sort({ code: 1 });
+    return secteurRepository.findAll(filter);
+};
 
-    return secteurs;
+const getSecteurById = async (id) => {
+    const secteur = await secteurRepository.findById(id);
+
+    if (!secteur) {
+        throw Object.assign(
+            new Error('Secteur introuvable'),
+            { statusCode: 404 }
+        );
+    }
+
+    return secteur;
 };
 
 module.exports = {
-    getAllSecteurs
+    getAllSecteurs,
+    getSecteurById
 };
