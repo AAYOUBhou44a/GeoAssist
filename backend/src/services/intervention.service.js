@@ -1,92 +1,356 @@
-const Site = require('../models/Site');
-const Secteur = require('../models/Secteur');
-const Intervention = require('../models/Intervention');
+const mongoose = require('mongoose');
 
-// Récupérer les interventions créées par un client
+const interventionRepository =
+    require('../repositories/intervention.repository');
+
+const siteRepository =
+    require('../repositories/site.repository');
+
+const secteurRepository =
+    require('../repositories/secteur.repository');
+
+const userRepository =
+    require('../repositories/user.repository');
+
+// Récupérer les interventions du client
 const getMyInterventions = async (clientId) => {
-    return await Intervention.find({ client: clientId })
-        .populate('site', 'nom adresse')
-        .populate('secteur', 'code libelle')
-        .populate('technicien', 'nom email')
-        .sort({ createdAt: -1 });
+    return interventionRepository.findByClient(clientId);
 };
 
-// Créer un nouveau signalement
+// Créer un signalement
 const createIntervention = async (clientId, data) => {
-    // Vérifier que le site appartient au client connecté
-    const site = await Site.findOne({
-        _id: data.site,
-        client: clientId
-    });
+    const session = await mongoose.startSession();
 
-    if (!site) {
+    try {
+        let intervention;
+
+        await session.withTransaction(async () => {
+            // Vérifier le site et son propriétaire
+            const site = await siteRepository.findByIdAndClient(
+                data.site,
+                clientId
+            );
+
+            if (!site) {
+                throw Object.assign(
+                    new Error('Site introuvable ou accès interdit'),
+                    { statusCode: 404 }
+                );
+            }
+
+            // Vérifier le secteur actif
+            const secteur = await secteurRepository.findActiveById(
+                site.secteur
+            );
+
+            if (!secteur) {
+                throw Object.assign(
+                    new Error('Le secteur du site est inactif'),
+                    { statusCode: 409 }
+                );
+            }
+
+            // Créer le signalement
+            intervention = await interventionRepository.create(
+                {
+                    titre: data.titre,
+                    description: data.description,
+                    client: clientId,
+                    site: site._id,
+                    secteur: secteur._id,
+                    location: site.location,
+                    statut: 'A_PRENDRE_EN_CHARGE',
+                    historique: [{
+                        type: 'STATUT',
+                        statut: 'A_PRENDRE_EN_CHARGE',
+                        acteur: clientId
+                    }]
+                },
+                session
+            );
+
+            // Verrouiller la position du site
+            await siteRepository.lockPosition(site._id, session);
+        });
+
+        return intervention;
+
+    } finally {
+        await session.endSession();
+    }
+};
+
+// Consulter les détails d'une intervention
+const getInterventionById = async (id, user) => {
+    const intervention =
+        await interventionRepository.findAccessible(id, user);
+
+    if (!intervention) {
         throw Object.assign(
-            new Error('Site introuvable ou accès interdit'),
+            new Error('Intervention introuvable ou accès interdit'),
             { statusCode: 404 }
         );
     }
 
-    // Vérifier que le secteur du site est encore actif
-    const secteur = await Secteur.findOne({
-        _id: site.secteur,
-        actif: true
-    });
+    return intervention;
+};
 
-    if (!secteur) {
+// Rechercher les interventions proches
+const getNearbyInterventions = async (technicienId, rayonKm) => {
+    if (
+        !Number.isFinite(rayonKm) ||
+        rayonKm < 0.1 ||
+        rayonKm > 50
+    ) {
         throw Object.assign(
-            new Error('Ce site appartient à un secteur inactif'),
+            new Error('Le rayon doit être compris entre 0.1 et 50 km'),
+            { statusCode: 400 }
+        );
+    }
+
+    const technicien = await userRepository.findById(technicienId);
+
+    if (!technicien || technicien.role !== 'TECHNICIEN') {
+        throw Object.assign(
+            new Error('Technicien introuvable'),
+            { statusCode: 404 }
+        );
+    }
+
+    if (!technicien.disponibilite) {
+        throw Object.assign(
+            new Error('Vous devez être disponible'),
+            { statusCode: 403 }
+        );
+    }
+
+    if (!technicien.position?.coordinates?.length) {
+        throw Object.assign(
+            new Error('Vous devez enregistrer votre position'),
+            { statusCode: 400 }
+        );
+    }
+
+    const missionActive =
+        await userRepository.hasActiveMission(technicienId);
+
+    if (missionActive) {
+        throw Object.assign(
+            new Error('Vous avez déjà une mission active'),
+            { statusCode: 403 }
+        );
+    }
+
+    return interventionRepository.findNearby(
+        technicien.position,
+        rayonKm * 1000
+    );
+};
+
+// Prendre en charge une intervention
+const takeIntervention = async (
+    interventionId,
+    technicienId,
+    rayonKm
+) => {
+    if (
+        !Number.isFinite(rayonKm) ||
+        rayonKm < 0.1 ||
+        rayonKm > 50
+    ) {
+        throw Object.assign(
+            new Error('Le rayon doit être compris entre 0.1 et 50 km'),
+            { statusCode: 400 }
+        );
+    }
+
+    const session = await mongoose.startSession();
+
+    try {
+        let intervention;
+
+        await session.withTransaction(async () => {
+            const technicien = await userRepository.findById(
+                technicienId,
+                session
+            );
+
+            if (!technicien || technicien.role !== 'TECHNICIEN') {
+                throw Object.assign(
+                    new Error('Technicien introuvable'),
+                    { statusCode: 404 }
+                );
+            }
+
+            if (!technicien.disponibilite) {
+                throw Object.assign(
+                    new Error('Vous devez être disponible'),
+                    { statusCode: 403 }
+                );
+            }
+
+            if (!technicien.position?.coordinates?.length) {
+                throw Object.assign(
+                    new Error('Vous devez enregistrer votre position'),
+                    { statusCode: 400 }
+                );
+            }
+
+            // Réserver une seule mission pour ce technicien
+            const reserved = await userRepository.reserveMission(
+                technicienId,
+                session
+            );
+
+            if (!reserved) {
+                throw Object.assign(
+                    new Error('Vous possédez déjà une mission active'),
+                    { statusCode: 409 }
+                );
+            }
+
+            // Affecter l'intervention si elle est encore disponible
+            intervention = await interventionRepository.assign(
+                interventionId,
+                technicienId,
+                session
+            );
+
+            if (!intervention) {
+                throw Object.assign(
+                    new Error('Cette intervention n’est plus disponible'),
+                    { statusCode: 409 }
+                );
+            }
+
+            // Vérifier la distance réelle
+            const [lon1, lat1] = technicien.position.coordinates;
+            const [lon2, lat2] = intervention.location.coordinates;
+
+            const toRadians = degrees => degrees * Math.PI / 180;
+            const earthRadius = 6371;
+
+            const dLat = toRadians(lat2 - lat1);
+            const dLon = toRadians(lon2 - lon1);
+
+            const a =
+                Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRadians(lat1)) *
+                Math.cos(toRadians(lat2)) *
+                Math.sin(dLon / 2) ** 2;
+
+            const distance = 2 * earthRadius *
+                Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+            if (distance > rayonKm) {
+                throw Object.assign(
+                    new Error('Intervention en dehors du rayon autorisé'),
+                    { statusCode: 403 }
+                );
+            }
+        });
+
+        return intervention;
+
+    } finally {
+        await session.endSession();
+    }
+};
+
+// Démarrer une intervention
+const startIntervention = async (id, technicienId) => {
+    const intervention = await interventionRepository.updateStatus(
+        id,
+        technicienId,
+        'AFFECTEE',
+        'EN_COURS',
+        null
+    );
+
+    if (!intervention) {
+        throw Object.assign(
+            new Error('Impossible de démarrer cette intervention'),
             { statusCode: 409 }
         );
     }
 
-    // Créer l'intervention avec la position du site
-    const intervention = await Intervention.create({
-        titre: data.titre,
-        description: data.description,
-        client: clientId,
-        site: site._id,
-        secteur: secteur._id,
-        location: site.location,
-        statut: 'A_PRENDRE_EN_CHARGE',
-        historique: [
-            {
-                type: 'STATUT',
-                statut: 'A_PRENDRE_EN_CHARGE',
-                acteur: clientId,
-                date: new Date()
-            }
-        ]
-    });
-
-    // Le site a maintenant reçu son premier signalement
-    site.positionFigee = true;
-    await site.save();
-
     return intervention;
 };
 
-// Consulter les détails d'une intervention
-const getInterventionById = async (interventionId, user) => {
-    let filter = { _id: interventionId };
+// Clôturer une intervention
+const completeIntervention = async (id, technicienId) => {
+    const session = await mongoose.startSession();
 
-    if (user.role === 'CLIENT') {
-        filter.client = user._id;
-    } else if (user.role === 'TECHNICIEN') {
-        filter.technicien = user._id;
+    try {
+        let intervention;
+
+        await session.withTransaction(async () => {
+            intervention = await interventionRepository.updateStatus(
+                id,
+                technicienId,
+                'EN_COURS',
+                'TERMINEE',
+                session
+            );
+
+            if (!intervention) {
+                throw Object.assign(
+                    new Error('Impossible de clôturer cette intervention'),
+                    { statusCode: 409 }
+                );
+            }
+
+            await userRepository.releaseMission(
+                technicienId,
+                session
+            );
+        });
+
+        return intervention;
+
+    } finally {
+        await session.endSession();
+    }
+};
+
+// Ajouter une note
+const addNote = async (id, user, texte) => {
+    if (
+        typeof texte !== 'string' ||
+        texte.trim().length < 1 ||
+        texte.trim().length > 1000
+    ) {
+        throw Object.assign(
+            new Error('La note doit contenir entre 1 et 1000 caractères'),
+            { statusCode: 400 }
+        );
     }
 
-    const intervention = await Intervention.findOne(filter)
-        .populate('site', 'nom adresse')
-        .populate('secteur', 'code libelle')
-        .populate('client', 'nom email')
-        .populate('technicien', 'nom email')
-        .populate('historique.acteur', 'nom role');
+    // Vérifier que l'utilisateur est autorisé
+    const intervention =
+        await interventionRepository.findAccessible(id, user);
 
-    return intervention;
+    if (!intervention) {
+        throw Object.assign(
+            new Error('Intervention introuvable ou accès interdit'),
+            { statusCode: 404 }
+        );
+    }
+
+    return interventionRepository.addNote(
+        id,
+        user._id,
+        texte.trim()
+    );
 };
 
 module.exports = {
     getMyInterventions,
     createIntervention,
-    getInterventionById
+    getInterventionById,
+    getNearbyInterventions,
+    takeIntervention,
+    startIntervention,
+    completeIntervention,
+    addNote
 };
