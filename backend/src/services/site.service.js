@@ -1,93 +1,99 @@
-const Site = require('../models/Site');
-const Secteur = require('../models/Secteur');
-const Intervention = require('../models/Intervention');
+const siteRepository = require('../repositories/site.repository');
+const secteurRepository = require('../repositories/secteur.repository');
 
-// Récupérer les sites appartenant au client connecté
 const getMySites = async (clientId) => {
-    return await Site.find({ client: clientId })
-        .populate('secteur', 'code libelle actif')
-        .sort({ createdAt: -1 });
+    return siteRepository.findByClient(clientId);
 };
 
-// Créer un nouveau site
-const createSite = async (clientId, siteData) => {
-    // Vérifier que le secteur existe et qu'il est actif
-    const secteur = await Secteur.findOne({
-        _id: siteData.secteur,
-        actif: true
-    });
+const createSite = async (clientId, data) => {
+    // Vérifier que le secteur existe et est actif
+    const secteur = await secteurRepository.findActiveById(
+        data.secteur
+    );
 
     if (!secteur) {
-        throw new Error('Secteur introuvable ou inactif');
-    }
-
-    const site = await Site.create({
-        nom: siteData.nom,
-        adresse: siteData.adresse,
-        secteur: secteur._id,
-        location: siteData.location,
-        client: clientId
-    });
-
-    return site;
-};
-
-// Modifier un site appartenant au client connecté
-const updateSite = async (siteId, clientId, updates) => {
-    const site = await Site.findOne({
-        _id: siteId,
-        client: clientId
-    });
-
-    if (!site) {
-        return null;
-    }
-
-    // Vérifier si le site possède déjà une intervention
-    const hasIntervention = await Intervention.exists({
-        site: site._id
-    });
-
-    // Après le premier signalement, secteur et position sont verrouillés
-    if (
-        hasIntervention &&
-        (updates.secteur !== undefined || updates.location !== undefined)
-    ) {
-        throw new Error(
-            'Le secteur et la position ne peuvent plus être modifiés après le premier signalement'
+        throw Object.assign(
+            new Error('Secteur introuvable ou inactif'),
+            { statusCode: 400 }
         );
     }
 
-    // Modifier le secteur uniquement s'il est actif
-    if (updates.secteur !== undefined) {
-        const secteur = await Secteur.findOne({
-            _id: updates.secteur,
-            actif: true
-        });
+    // Créer le site pour le client connecté
+    return siteRepository.create({
+        nom: data.nom,
+        adresse: data.adresse,
+        client: clientId,
+        secteur: secteur._id,
+        location: data.location
+    });
+};
 
-        if (!secteur) {
-            throw new Error('Secteur introuvable ou inactif');
-        }
+const updateSite = async (siteId, clientId, updates) => {
+    // Vérifier que le site appartient au client
+    const site = await siteRepository.findByIdAndClient(
+        siteId,
+        clientId
+    );
 
-        site.secteur = secteur._id;
+    if (!site) {
+        throw Object.assign(
+            new Error('Site introuvable ou accès interdit'),
+            { statusCode: 404 }
+        );
     }
 
-    // Modifier uniquement les champs autorisés
+    // Vérifier si le site possède déjà des interventions
+    const hasInterventions =
+        await siteRepository.hasInterventions(site._id);
+
+    // Après le premier signalement, position et secteur sont verrouillés
+    if (
+        hasInterventions &&
+        (updates.location !== undefined ||
+         updates.secteur !== undefined)
+    ) {
+        throw Object.assign(
+            new Error(
+                'La position et le secteur ne peuvent plus être modifiés'
+            ),
+            { statusCode: 409 }
+        );
+    }
+
+    // Vérifier le nouveau secteur si nécessaire
+    if (updates.secteur !== undefined) {
+        const secteur = await secteurRepository.findActiveById(
+            updates.secteur
+        );
+
+        if (!secteur) {
+            throw Object.assign(
+                new Error('Le nouveau secteur est introuvable ou inactif'),
+                { statusCode: 400 }
+            );
+        }
+    }
+
+    // Autoriser uniquement les champs prévus
+    const allowedUpdates = {};
+
     if (updates.nom !== undefined) {
-        site.nom = updates.nom;
+        allowedUpdates.nom = updates.nom;
     }
 
     if (updates.adresse !== undefined) {
-        site.adresse = updates.adresse;
+        allowedUpdates.adresse = updates.adresse;
     }
 
     if (updates.location !== undefined) {
-        site.location = updates.location;
+        allowedUpdates.location = updates.location;
     }
 
-    await site.save();
+    if (updates.secteur !== undefined) {
+        allowedUpdates.secteur = updates.secteur;
+    }
 
-    return site;
+    return siteRepository.update(site._id, allowedUpdates);
 };
 
 module.exports = {
