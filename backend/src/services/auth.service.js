@@ -1,66 +1,59 @@
-const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-const login = async (email, password) => {
+const userRepository = require('../repositories/user.repository');
 
-    // Rechercher l'utilisateur
-    const user = await User.findOne({
-        email: email.trim().toLowerCase()
-    }).select('+password');
+const login = async (email, password) => {
+    const user = await userRepository.findByEmailWithPassword(email);
 
     if (!user) {
-        throw new Error('Email ou mot de passe incorrect');
+        throw Object.assign(
+            new Error('Email ou mot de passe incorrect'),
+            { statusCode: 401 }
+        );
     }
 
-    // Comparer le mot de passe
-    const passwordIsValid = await bcrypt.compare(
+    const passwordValid = await bcrypt.compare(
         password,
         user.password
     );
 
-    if (!passwordIsValid) {
-        throw new Error('Email ou mot de passe incorrect');
+    if (!passwordValid) {
+        throw Object.assign(
+            new Error('Email ou mot de passe incorrect'),
+            { statusCode: 401 }
+        );
     }
 
-    // Générer le JWT
     const token = jwt.sign(
         {
-            id: user._id.toString(),
+            id: user._id,
             role: user.role
         },
         process.env.JWT_SECRET,
-        {
-            expiresIn: '1d'
-        }
+        { expiresIn: '24h' }
     );
 
-    // Retourner les informations de session
+    const userData = user.toObject();
+    delete userData.password;
+
     return {
-        token,
-        user: {
-            id: user._id,
-            nom: user.nom,
-            email: user.email,
-            role: user.role
-        }
+        user: userData,
+        token
     };
 };
 
 const getProfile = async (userId) => {
-
-    const user = await User.findById(userId);
+    const user = await userRepository.findById(userId);
 
     if (!user) {
-        throw new Error('Utilisateur introuvable');
+        throw Object.assign(
+            new Error('Utilisateur introuvable'),
+            { statusCode: 404 }
+        );
     }
 
-    return {
-        id: user._id,
-        nom: user.nom,
-        email: user.email,
-        role: user.role
-    };
+    return user;
 };
 
 module.exports = {
