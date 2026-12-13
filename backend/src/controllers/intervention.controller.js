@@ -5,7 +5,7 @@ const interventionService = require('../services/intervention.service');
 const getMyInterventions = async (req, res) => {
     try {
         const interventions =
-            await interventionService.getMyInterventions(req.user._id);
+            await interventionService.getMyInterventions(req.user.id);
 
         return res.status(200).json({
             success: true,
@@ -41,7 +41,7 @@ const createIntervention = async (req, res) => {
 
         const intervention =
             await interventionService.createIntervention(
-                req.user._id,
+                req.user.id,
                 {
                     titre: titre.trim(),
                     description: description.trim(),
@@ -96,9 +96,9 @@ const getInterventionById = async (req, res) => {
         });
 
     } catch (error) {
-        return res.status(500).json({
+        return res.status(error.statusCode || 500).json({
             success: false,
-            message: 'Erreur lors de la récupération de l’intervention'
+            message: error.statusCode ? error.message : 'Erreur lors de la récupération de l’intervention'
         });
     }
 };
@@ -106,5 +106,34 @@ const getInterventionById = async (req, res) => {
 module.exports = {
     getMyInterventions,
     createIntervention,
-    getInterventionById
+    getInterventionById,
+    getNearbyInterventions: async (req, res, next) => {
+        try {
+            const rayon = Number(req.query.rayon || req.query.rayonKm);
+            const data = await interventionService.getNearbyInterventions(req.user.id, rayon);
+            res.status(200).json({ success: true, count: data.length, data });
+        } catch (error) { next(error); }
+    },
+    takeIntervention: async (req, res, next) => {
+        try {
+            const rayon = Number(req.body.rayon || req.query.rayon || req.body.rayonKm || req.query.rayonKm);
+            const data = await interventionService.takeIntervention(req.params.id, req.user.id, rayon);
+            res.status(200).json({ success: true, data });
+        } catch (error) { next(error); }
+    },
+    updateStatus: async (req, res, next) => {
+        try {
+            const service = req.body.statut === 'EN_COURS'
+                ? interventionService.startIntervention
+                : interventionService.completeIntervention;
+            const data = await service(req.params.id, req.user.id);
+            res.status(200).json({ success: true, data });
+        } catch (error) { next(error); }
+    },
+    addNote: async (req, res, next) => {
+        try {
+            const data = await interventionService.addNote(req.params.id, { _id: req.user.id, role: req.user.role }, req.body.texte);
+            res.status(200).json({ success: true, data });
+        } catch (error) { next(error); }
+    }
 };
