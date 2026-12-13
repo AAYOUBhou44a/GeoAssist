@@ -10,11 +10,18 @@ export default function Interventions() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   useEffect(() => {
-    interventionService
-      .list()
-      .then((r) => setItems(r.data || []))
-      .catch(setError)
-      .finally(() => setLoading(false));
+    async function loadInterventions() {
+      try {
+        const response = await interventionService.list();
+        setItems(response.data || []);
+      } catch (err) {
+        setError(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadInterventions();
   }, []);
   if (loading) return <Loading />;
   const visible = items.filter((item) => !filter || item.statut === filter);

@@ -19,15 +19,22 @@ export default function Sites() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const load = () =>
-    Promise.all([siteService.list(), secteurService.list()])
-      .then(([a, b]) => {
-        setSites(a.data || []);
-        setSecteurs(b.data || []);
-      })
-      .catch(setError)
-      .finally(() => setLoading(false));
-  useEffect(load, []);
+  useEffect(() => {
+    async function loadSites() {
+      try {
+        const sitesResponse = await siteService.list();
+        const secteursResponse = await secteurService.list();
+        setSites(sitesResponse.data || []);
+        setSecteurs(secteursResponse.data || []);
+      } catch (err) {
+        setError(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadSites();
+  }, []);
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true);
@@ -36,7 +43,8 @@ export default function Sites() {
       await siteService.create(form);
       setMessage('Site créé avec succès.');
       setForm(empty);
-      load();
+      const response = await siteService.list();
+      setSites(response.data || []);
     } catch (err) {
       setError(err);
     } finally {

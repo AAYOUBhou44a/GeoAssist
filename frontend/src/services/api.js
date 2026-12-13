@@ -11,7 +11,12 @@ export const apiRequest = async (path, options = {}) => {
     },
   });
 
-  const body = await response.json().catch(() => ({}));
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    body = {};
+  }
   if (!response.ok) {
     const error = new Error(body.message || 'Une erreur est survenue');
     error.status = response.status;

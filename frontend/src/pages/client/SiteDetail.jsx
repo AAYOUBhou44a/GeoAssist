@@ -15,20 +15,31 @@ export default function SiteDetail() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   useEffect(() => {
-    Promise.all([siteService.list(), secteurService.list()])
-      .then(([sites, activeSecteurs]) => {
-        const found = (sites.data || []).find((item) => item._id === id);
-        if (!found) throw new Error('Site introuvable');
+    async function loadSite() {
+      try {
+        const sitesResponse = await siteService.list();
+        const secteursResponse = await secteurService.list();
+        const sites = sitesResponse.data || [];
+        const found = sites.find((item) => item._id === id);
+
+        if (!found) {
+          throw new Error('Site introuvable');
+        }
+
         setSite(found);
         setForm({
           nom: found.nom,
           adresse: found.adresse,
-          secteur: found.secteur?._id || found.secteur,
+          secteur: found.secteur ? found.secteur._id || found.secteur : '',
           location: found.location,
         });
-        setSecteurs(activeSecteurs.data || []);
-      })
-      .catch(setError);
+        setSecteurs(secteursResponse.data || []);
+      } catch (err) {
+        setError(err);
+      }
+    }
+
+    loadSite();
   }, [id]);
   if (!form)
     return error ? (

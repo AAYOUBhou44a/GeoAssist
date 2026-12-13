@@ -8,15 +8,23 @@ export default function ClientDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   useEffect(() => {
-    Promise.all([siteService.list(), interventionService.list()])
-      .then(([sites, interventions]) =>
+    async function loadData() {
+      try {
+        const sitesResponse = await siteService.list();
+        const interventionsResponse = await interventionService.list();
+
         setData({
-          sites: sites.data || [],
-          interventions: interventions.data || [],
-        })
-      )
-      .catch(setError)
-      .finally(() => setLoading(false));
+          sites: sitesResponse.data || [],
+          interventions: interventionsResponse.data || [],
+        });
+      } catch (err) {
+        setError(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadData();
   }, []);
   if (loading) return <Loading />;
   const { interventions } = data;

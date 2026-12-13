@@ -9,12 +9,23 @@ export function AuthProvider({ children }) {
   );
 
   useEffect(() => {
-    if (!localStorage.getItem('geoassist_token')) return;
-    authService
-      .me()
-      .then((response) => setUser(response.data))
-      .catch(() => localStorage.removeItem('geoassist_token'))
-      .finally(() => setLoading(false));
+    async function loadUser() {
+      if (!localStorage.getItem('geoassist_token')) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const response = await authService.me();
+        setUser(response.data);
+      } catch {
+        localStorage.removeItem('geoassist_token');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadUser();
   }, []);
 
   const login = async (email, password) => {

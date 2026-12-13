@@ -14,11 +14,18 @@ export default function TechnicienDashboard() {
   const [position, setPosition] = useState(user.position);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    interventionService
-      .list()
-      .then((r) => setItems(r.data || []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    async function loadInterventions() {
+      try {
+        const response = await interventionService.list();
+        setItems(response.data || []);
+      } catch (err) {
+        setError(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadInterventions();
   }, []);
   const toggle = async () => {
     try {

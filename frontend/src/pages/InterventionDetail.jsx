@@ -14,12 +14,18 @@ export default function InterventionDetail() {
   const [note, setNote] = useState('');
   const [error, setError] = useState(null);
   const [sending, setSending] = useState(false);
-  const load = () =>
-    interventionService
-      .detail(id)
-      .then((r) => setItem(r.data))
-      .catch(setError);
-  useEffect(load, [id]);
+  useEffect(() => {
+    async function loadIntervention() {
+      try {
+        const response = await interventionService.detail(id);
+        setItem(response.data);
+      } catch (err) {
+        setError(err);
+      }
+    }
+
+    loadIntervention();
+  }, [id]);
   if (!item)
     return error ? (
       <>
@@ -35,7 +41,8 @@ export default function InterventionDetail() {
     try {
       await interventionService.note(id, note);
       setNote('');
-      load();
+      const response = await interventionService.detail(id);
+      setItem(response.data);
     } catch (err) {
       setError(err);
     } finally {
@@ -53,7 +60,8 @@ export default function InterventionDetail() {
       return;
     try {
       await interventionService.status(id, statut);
-      load();
+      const response = await interventionService.detail(id);
+      setItem(response.data);
     } catch (err) {
       setError(err);
     }

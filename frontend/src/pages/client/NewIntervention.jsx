@@ -10,10 +10,16 @@ export default function NewIntervention() {
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    siteService
-      .list()
-      .then((r) => setSites(r.data || []))
-      .catch(setError);
+    async function loadSites() {
+      try {
+        const response = await siteService.list();
+        setSites(response.data || []);
+      } catch (err) {
+        setError(err);
+      }
+    }
+
+    loadSites();
   }, []);
   const submit = async (e) => {
     e.preventDefault();
