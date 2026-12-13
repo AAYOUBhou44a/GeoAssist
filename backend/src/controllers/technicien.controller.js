@@ -17,7 +17,7 @@ const updatePosition = async (req, res, next) => {
             data: technicien
         });
     } catch (error) {
-        next(error);
+        res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }
 };
 
@@ -37,7 +37,7 @@ const updateDisponibilite = async (req, res, next) => {
             data: technicien
         });
     } catch (error) {
-        next(error);
+        res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }
 };
 
