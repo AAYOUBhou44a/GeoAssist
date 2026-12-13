@@ -84,6 +84,48 @@ const findNearby = async (position, rayonMetres) => {
     ]);
 };
 
+const findByTechnicien = async (technicienId) => {
+    return Intervention.find({ technicien: technicienId })
+        .populate('site', 'nom adresse')
+        .populate('secteur', 'code libelle')
+        .sort({ createdAt: -1 });
+};
+
+const getStatisticsBySecteur = async (match = {}) => {
+    return Intervention.aggregate([
+        { $match: match },
+        {
+            $group: {
+                _id: '$secteur',
+                total: { $sum: 1 },
+                terminees: {
+                    $sum: { $cond: [{ $eq: ['$statut', 'TERMINEE'] }, 1, 0] }
+                },
+                dureeMoyenneMs: {
+                    $avg: {
+                        $cond: [
+                            { $and: ['$dateCloture', '$createdAt'] },
+                            { $subtract: ['$dateCloture', '$createdAt'] },
+                            null
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            $project: {
+                _id: 0,
+                secteur: '$_id',
+                total: 1,
+                terminees: 1,
+                dureeMoyenneMinutes: {
+                    $divide: [{ $ifNull: ['$dureeMoyenneMs', 0] }, 60000]
+                }
+            }
+        }
+    ]);
+};
+
 // Prendre une intervention disponible
 const assign = async (id, technicienId, session) => {
     return Intervention.findOneAndUpdate(
@@ -176,11 +218,13 @@ const addNote = async (id, actorId, texte) => {
 
 module.exports = {
     findByClient,
+    findByTechnicien,
     findById,
     findAccessible,
     create,
     findNearby,
     assign,
     updateStatus,
-    addNote
+    addNote,
+    getStatisticsBySecteur
 };
