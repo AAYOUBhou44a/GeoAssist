@@ -15,11 +15,13 @@ const findById = async (id, session = null) => {
     return query;
 };
 
-const findByIdAndClient = async (id, clientId) => {
-    return Site.findOne({
+const findByIdAndClient = async (id, clientId, session = null) => {
+    let query = Site.findOne({
         _id: id,
         client: clientId
     });
+    if (session) query = query.session(session);
+    return query;
 };
 
 const create = async (data, session = null) => {
