@@ -28,7 +28,8 @@ const createIntervention = async (clientId, data) => {
             // Vérifier le site et son propriétaire
             const site = await siteRepository.findByIdAndClient(
                 data.site,
-                clientId
+                clientId,
+                session
             );
 
             if (!site) {
@@ -40,7 +41,8 @@ const createIntervention = async (clientId, data) => {
 
             // Vérifier le secteur actif
             const secteur = await secteurRepository.findActiveById(
-                site.secteur
+                site.secteur,
+                session
             );
 
             if (!secteur) {
@@ -334,6 +336,13 @@ const addNote = async (id, user, texte) => {
         throw Object.assign(
             new Error('Intervention introuvable ou accès interdit'),
             { statusCode: 404 }
+        );
+    }
+
+    if (intervention.statut === 'TERMINEE') {
+        throw Object.assign(
+            new Error('Une intervention terminée ne peut plus recevoir de note'),
+            { statusCode: 409 }
         );
     }
 
