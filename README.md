@@ -253,6 +253,10 @@ Les tests minimums couvrent :
 - Le refus de prise en charge par un technicien indisponible ou déjà occupé.
 - Le refus de clôture d'une intervention qui n'a pas encore été démarrée.
 
+Lancer les tests depuis `backend` avec `npm test`. Initialiser les données de démonstration avec `npm run seed` ; les comptes utilisent le mot de passe `Password123!`.
+
+Les créations, prises en charge et clôtures utilisent des transactions MongoDB. En local, MongoDB doit fonctionner en replica set (ou utiliser MongoDB Atlas) ; l'URI peut inclure `?replicaSet=rs0` après configuration effective du replica set.
+
 ## Jeu de données initial
 
 Le projet doit fournir un script d'initialisation contenant au minimum :
