@@ -8,11 +8,10 @@ const findById = async (id) => {
     return Secteur.findById(id);
 };
 
-const findActiveById = async (id) => {
-    return Secteur.findOne({
-        _id: id,
-        actif: true
-    });
+const findActiveById = async (id, session = null) => {
+    let query = Secteur.findOne({ _id: id, actif: true });
+    if (session) query = query.session(session);
+    return query;
 };
 
 module.exports = {
