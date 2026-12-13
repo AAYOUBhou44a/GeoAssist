@@ -38,6 +38,11 @@ const userSchema = new mongoose.Schema(
             default: false
         },
 
+        missionActive: {
+            type: Boolean,
+            default: false
+        },
+
         position: {
             type: {
                 type: String,
@@ -70,5 +75,7 @@ const userSchema = new mongoose.Schema(
         timestamps: true
     }
 );
+
+userSchema.index({ position: '2dsphere' });
 
 module.exports = mongoose.model('User', userSchema);
