@@ -10,12 +10,18 @@ const router = express.Router();
 // Toutes les routes nécessitent une authentification
 router.use(authenticate);
 
+router.get('/proches', authorizeRoles('TECHNICIEN'), interventionController.getNearbyInterventions);
+
 // Consulter les interventions du client
 router.get(
     '/',
     authorizeRoles('CLIENT'),
     interventionController.getMyInterventions
 );
+
+router.patch('/:id/prise-en-charge', authorizeRoles('TECHNICIEN'), interventionController.takeIntervention);
+router.patch('/:id/statut', authorizeRoles('TECHNICIEN'), interventionController.updateStatus);
+router.post('/:id/notes', authorizeRoles('CLIENT', 'TECHNICIEN'), interventionController.addNote);
 
 // Créer un signalement
 router.post(
