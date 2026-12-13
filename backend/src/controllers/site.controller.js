@@ -20,7 +20,7 @@ const isValidLocation = (location) => {
 // GET /api/sites
 const getMySites = async (req, res) => {
     try {
-        const sites = await siteService.getMySites(req.user._id);
+        const sites = await siteService.getMySites(req.user.id);
 
         return res.status(200).json({
             success: true,
@@ -61,7 +61,7 @@ const createSite = async (req, res) => {
             });
         }
 
-        const site = await siteService.createSite(req.user._id, {
+        const site = await siteService.createSite(req.user.id, {
             nom,
             adresse,
             secteur,
@@ -157,7 +157,7 @@ const updateSite = async (req, res) => {
 
         const site = await siteService.updateSite(
             id,
-            req.user._id,
+            req.user.id,
             updates
         );
 
