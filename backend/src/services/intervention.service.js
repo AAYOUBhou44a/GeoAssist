@@ -12,19 +12,43 @@ const secteurRepository =
 const userRepository =
     require('../repositories/user.repository');
 
+const runWithOptionalTransaction = async (callback) => {
+    let topologyType;
+
+    try {
+        const client = mongoose.connection.getClient();
+        topologyType = client?.topology?.description?.type;
+    } catch (error) {
+        topologyType = undefined;
+    }
+
+    if (topologyType === 'Single') {
+        return callback(null);
+    }
+
+    const session = await mongoose.startSession();
+
+    try {
+        return await session.withTransaction(() => callback(session));
+    } finally {
+        await session.endSession();
+    }
+};
+
 // Récupérer les interventions du client
 const getMyInterventions = async (clientId) => {
     return interventionRepository.findByClient(clientId);
 };
 
+const getTechnicienInterventions = async (technicienId) => {
+    return interventionRepository.findByTechnicien(technicienId);
+};
+
 // Créer un signalement
 const createIntervention = async (clientId, data) => {
-    const session = await mongoose.startSession();
+    let intervention;
 
-    try {
-        let intervention;
-
-        await session.withTransaction(async () => {
+    await runWithOptionalTransaction(async (session) => {
             // Vérifier le site et son propriétaire
             const site = await siteRepository.findByIdAndClient(
                 data.site,
@@ -73,13 +97,9 @@ const createIntervention = async (clientId, data) => {
 
             // Verrouiller la position du site
             await siteRepository.lockPosition(site._id, session);
-        });
+    });
 
-        return intervention;
-
-    } finally {
-        await session.endSession();
-    }
+    return intervention;
 };
 
 // Consulter les détails d'une intervention
@@ -166,12 +186,9 @@ const takeIntervention = async (
         );
     }
 
-    const session = await mongoose.startSession();
+    let intervention;
 
-    try {
-        let intervention;
-
-        await session.withTransaction(async () => {
+    await runWithOptionalTransaction(async (session) => {
             const technicien = await userRepository.findById(
                 technicienId,
                 session
@@ -250,13 +267,9 @@ const takeIntervention = async (
                     { statusCode: 403 }
                 );
             }
-        });
+    });
 
-        return intervention;
-
-    } finally {
-        await session.endSession();
-    }
+    return intervention;
 };
 
 // Démarrer une intervention
@@ -281,12 +294,9 @@ const startIntervention = async (id, technicienId) => {
 
 // Clôturer une intervention
 const completeIntervention = async (id, technicienId) => {
-    const session = await mongoose.startSession();
+    let intervention;
 
-    try {
-        let intervention;
-
-        await session.withTransaction(async () => {
+    await runWithOptionalTransaction(async (session) => {
             intervention = await interventionRepository.updateStatus(
                 id,
                 technicienId,
@@ -306,13 +316,9 @@ const completeIntervention = async (id, technicienId) => {
                 technicienId,
                 session
             );
-        });
+    });
 
-        return intervention;
-
-    } finally {
-        await session.endSession();
-    }
+    return intervention;
 };
 
 // Ajouter une note
@@ -348,13 +354,14 @@ const addNote = async (id, user, texte) => {
 
     return interventionRepository.addNote(
         id,
-        user._id,
+        user.id,
         texte.trim()
     );
 };
 
 module.exports = {
     getMyInterventions,
+    getTechnicienInterventions,
     createIntervention,
     getInterventionById,
     getNearbyInterventions,

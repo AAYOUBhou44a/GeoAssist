@@ -15,7 +15,7 @@ router.get('/proches', authorizeRoles('TECHNICIEN'), interventionController.getN
 // Consulter les interventions du client
 router.get(
     '/',
-    authorizeRoles('CLIENT'),
+    authorizeRoles('CLIENT', 'TECHNICIEN'),
     interventionController.getMyInterventions
 );
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { interventionService, siteService } from '../../services/api';
 import { ErrorMessage } from '../../components/Feedback';
 import { PageTitle } from './ClientDashboard';
+import MapView from '../../components/MapView';
 export default function NewIntervention() {
   const navigate = useNavigate();
   const [sites, setSites] = useState([]);
@@ -33,15 +34,17 @@ export default function NewIntervention() {
       setSaving(false);
     }
   };
+  const selectedSite = sites.find((site) => site._id === form.site);
   return (
     <>
       <PageTitle
-        title="Nouveau signalement"
-        subtitle="Décrivez le problème rencontré sur l'un de vos sites."
+        title="Signaler une panne"
+        subtitle="L'intervention est créée avec le statut « À prendre en charge »."
       />
-      <section className="panel form-panel">
-        <ErrorMessage error={error} />
-        <form onSubmit={submit}>
+      <div className="report-layout">
+        <section className="panel form-panel">
+          <ErrorMessage error={error} />
+          <form onSubmit={submit}>
           <label>
             Titre
             <input
@@ -80,8 +83,16 @@ export default function NewIntervention() {
           <button className="primary" disabled={saving || !sites.length}>
             {saving ? 'Envoi...' : 'Déclarer l’intervention'}
           </button>
-        </form>
-      </section>
+          </form>
+        </section>
+        <section className="panel report-map-panel">
+          <div className="panel-heading">
+            <h2>{selectedSite ? selectedSite.nom : 'Site concerné'}</h2>
+            {selectedSite && <span className="muted">{selectedSite.adresse}</span>}
+          </div>
+          <MapView location={selectedSite?.location} height={440} />
+        </section>
+      </div>
     </>
   );
 }

@@ -36,8 +36,8 @@ export default function Nearby() {
   return (
     <>
       <PageTitle
-        title="Missions proches"
-        subtitle="Trouvez les interventions disponibles autour de vous."
+        title="Interventions à proximité"
+        subtitle="Trouvez les interventions disponibles autour de votre position."
       />
       <section className="panel search-panel">
         <ErrorMessage error={error} />

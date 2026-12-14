@@ -10,12 +10,12 @@ export default function Layout() {
         ['/client', 'Tableau de bord'],
         ['/client/sites', 'Mes sites'],
         ['/client/interventions', 'Interventions'],
-        ['/client/interventions/nouvelle', 'Nouveau signalement'],
+        ['/client/interventions/nouvelle', 'Signaler une panne'],
         ['/client/statistiques', 'Statistiques'],
       ]
     : [
         ['/technicien', 'Tableau de bord'],
-        ['/technicien/proches', 'Missions proches'],
+        ['/technicien/proches', 'Recherche à proximité'],
       ];
 
   return (

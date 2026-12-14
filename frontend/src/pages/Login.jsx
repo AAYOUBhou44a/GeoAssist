@@ -29,19 +29,28 @@ export default function Login() {
   };
   return (
     <div className="auth-page">
-      <div className="auth-card">
-        <div className="brand">
-          <span className="brand-mark">G</span>
-          <span>GeoAssist</span>
+      <div className="auth-introduction">
+        <div className="auth-brand">GeoAssist</div>
+        <div className="auth-copy">
+          <h1>Intervenez au plus près de la panne.</h1>
+          <p>Signalez, localisez et suivez chaque intervention technique, de la demande à la clôture.</p>
         </div>
-        <h1>Bienvenue</h1>
-        <p className="muted">Connectez-vous pour gérer vos interventions.</p>
+        <div className="auth-map" aria-hidden="true">
+          <span className="auth-map-point point-one"></span>
+          <span className="auth-map-point point-two"></span>
+          <span className="auth-map-target"></span>
+        </div>
+      </div>
+      <div className="auth-card">
+        <h2>Connexion</h2>
+        <p className="muted">Accédez à votre espace Client ou Technicien.</p>
         <ErrorMessage error={error} />
         <form onSubmit={submit}>
           <label>
-            Email
+            E-mail
             <input
               type="email"
+              placeholder="nom@entreprise.ma"
               required
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -51,6 +60,7 @@ export default function Login() {
             Mot de passe
             <input
               type="password"
+              placeholder="••••••••"
               required
               minLength="8"
               value={form.password}
@@ -61,6 +71,7 @@ export default function Login() {
             {sending ? 'Connexion...' : 'Se connecter'}
           </button>
         </form>
+        <p className="auth-help">Session expirée ? Reconnectez-vous pour continuer.<br />L'inscription n'est pas disponible : les comptes sont créés par l'administrateur.</p>
       </div>
     </div>
   );

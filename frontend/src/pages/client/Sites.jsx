@@ -62,55 +62,6 @@ export default function Sites() {
       {message && <div className="alert success">{message}</div>}
       <div className="two-columns">
         <section className="panel">
-          <h2>Ajouter un site</h2>
-          <form onSubmit={submit}>
-            <label>
-              Nom du site
-              <input
-                required
-                value={form.nom}
-                onChange={(e) => setForm({ ...form, nom: e.target.value })}
-              />
-            </label>
-            <label>
-              Adresse
-              <input
-                required
-                value={form.adresse}
-                onChange={(e) => setForm({ ...form, adresse: e.target.value })}
-              />
-            </label>
-            <label>
-              Secteur
-              <select
-                required
-                value={form.secteur}
-                onChange={(e) => setForm({ ...form, secteur: e.target.value })}
-              >
-                <option value="">Choisir un secteur</option>
-                {secteurs.map((item) => (
-                  <option key={item._id} value={item._id}>
-                    {item.libelle}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="hint">
-              Cliquez sur la carte pour choisir la position.
-            </p>
-            <MapView
-              location={form.location}
-              onSelect={(coordinates) =>
-                setForm({ ...form, location: { type: 'Point', coordinates } })
-              }
-              height={220}
-            />
-            <button className="primary" disabled={saving}>
-              {saving ? 'Enregistrement...' : 'Ajouter le site'}
-            </button>
-          </form>
-        </section>
-        <section className="panel">
           <h2>Sites enregistrés</h2>
           {sites.length ? (
             <div className="cards-list">
@@ -123,7 +74,7 @@ export default function Sites() {
                       {site.secteur?.libelle || 'Secteur non renseigné'}
                     </span>
                   </div>
-                  <Link to={`/client/sites/${site._id}`}>Voir</Link>
+                  <Link to={`/client/sites/${site._id}`}>Modifier</Link>
                 </article>
               ))}
             </div>
@@ -131,6 +82,59 @@ export default function Sites() {
             <Empty>Vous n'avez pas encore de site.</Empty>
           )}
         </section>
+        <div className="site-editor">
+          <section className="panel site-map-panel">
+            <MapView
+              location={form.location}
+              onSelect={(coordinates) =>
+                setForm({ ...form, location: { type: 'Point', coordinates } })
+              }
+              height={300}
+            />
+          </section>
+          <section className="panel">
+            <h2>Nouveau site</h2>
+            <form onSubmit={submit}>
+              <div className="form-row">
+                <label>
+                  Nom du site
+                  <input
+                    required
+                    value={form.nom}
+                    onChange={(e) => setForm({ ...form, nom: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Adresse
+                  <input
+                    required
+                    value={form.adresse}
+                    onChange={(e) => setForm({ ...form, adresse: e.target.value })}
+                  />
+                </label>
+              </div>
+              <label>
+                Secteur (actifs uniquement)
+                <select
+                  required
+                  value={form.secteur}
+                  onChange={(e) => setForm({ ...form, secteur: e.target.value })}
+                >
+                  <option value="">Choisir un secteur</option>
+                  {secteurs.map((item) => (
+                    <option key={item._id} value={item._id}>
+                      {item.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="hint">Cliquez sur la carte pour placer le site.</p>
+              <button className="primary" disabled={saving}>
+                {saving ? 'Enregistrement...' : 'Ajouter le site'}
+              </button>
+            </form>
+          </section>
+        </div>
       </div>
     </>
   );

@@ -19,8 +19,8 @@ export default function Statistics() {
   return (
     <>
       <PageTitle
-        title="Statistiques"
-        subtitle="Suivez l'activité des interventions par secteur."
+        title="Statistiques par secteur"
+        subtitle="Vos interventions uniquement. Les secteurs désactivés qui ont des interventions sur la période restent comptés."
       />
       <section className="panel">
         <form className="filters" onSubmit={load}>

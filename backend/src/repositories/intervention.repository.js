@@ -20,9 +20,9 @@ const findAccessible = async (id, user) => {
     const filter = { _id: id };
 
     if (user.role === 'CLIENT') {
-        filter.client = user._id;
+        filter.client = user.id;
     } else if (user.role === 'TECHNICIEN') {
-        filter.technicien = user._id;
+        filter.technicien = user.id;
     }
 
     return Intervention.findOne(filter)

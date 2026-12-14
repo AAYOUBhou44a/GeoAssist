@@ -175,14 +175,11 @@ const updateSite = async (req, res) => {
         });
 
     } catch (error) {
-        const isBusinessError = [
-            'Secteur introuvable ou inactif',
-            'Le secteur et la position ne peuvent plus être modifiés après le premier signalement'
-        ].includes(error.message);
+        const status = error.statusCode || 500;
 
-        return res.status(isBusinessError ? 409 : 500).json({
+        return res.status(status).json({
             success: false,
-            message: isBusinessError
+            message: status < 500
                 ? error.message
                 : 'Erreur lors de la modification du site'
         });

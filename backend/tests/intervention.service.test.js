@@ -47,4 +47,48 @@ describe('service des interventions', () => {
             .rejects.toMatchObject({ statusCode: 409 });
         expect(userRepository.releaseMission).not.toHaveBeenCalled();
     });
+
+    test('un client peut créer un signalement sur son site', async () => {
+        const site = {
+            _id: 'site',
+            secteur: 'secteur',
+            location: { type: 'Point', coordinates: [0, 0] }
+        };
+        const secteur = { _id: 'secteur' };
+        const intervention = { _id: 'intervention' };
+
+        siteRepository.findByIdAndClient.mockResolvedValue(site);
+        secteurRepository.findActiveById.mockResolvedValue(secteur);
+        interventionRepository.create.mockResolvedValue(intervention);
+
+        const result = await service.createIntervention('client', {
+            titre: 'Panne',
+            description: 'Une panne est constatée',
+            site: 'site'
+        });
+
+        expect(result).toBe(intervention);
+        expect(interventionRepository.create).toHaveBeenCalledWith(
+            expect.objectContaining({ client: 'client', site: 'site' }),
+            expect.anything()
+        );
+        expect(siteRepository.lockPosition).toHaveBeenCalledWith(
+            'site',
+            expect.anything()
+        );
+    });
+
+    test('un utilisateur authentifié peut consulter son intervention', async () => {
+        const user = { id: 'client', role: 'CLIENT' };
+        const intervention = { _id: 'intervention' };
+        interventionRepository.findAccessible.mockResolvedValue(intervention);
+
+        const result = await service.getInterventionById('intervention', user);
+
+        expect(result).toBe(intervention);
+        expect(interventionRepository.findAccessible).toHaveBeenCalledWith(
+            'intervention',
+            user
+        );
+    });
 });

@@ -4,8 +4,17 @@ const interventionService = require('../services/intervention.service');
 // GET /api/interventions
 const getMyInterventions = async (req, res) => {
     try {
-        const interventions =
-            await interventionService.getMyInterventions(req.user.id);
+        let interventions;
+
+        if (req.user.role === 'TECHNICIEN') {
+            interventions = await interventionService.getTechnicienInterventions(
+                req.user.id
+            );
+        } else {
+            interventions = await interventionService.getMyInterventions(
+                req.user.id
+            );
+        }
 
         return res.status(200).json({
             success: true,
@@ -132,7 +141,11 @@ module.exports = {
     },
     addNote: async (req, res, next) => {
         try {
-            const data = await interventionService.addNote(req.params.id, { _id: req.user.id, role: req.user.role }, req.body.texte);
+            const data = await interventionService.addNote(
+                req.params.id,
+                req.user,
+                req.body.texte
+            );
             res.status(200).json({ success: true, data });
         } catch (error) { next(error); }
     }
